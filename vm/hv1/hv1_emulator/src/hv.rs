@@ -151,6 +151,11 @@ impl<const VTL_COUNT: usize> GlobalHv<VTL_COUNT> {
     pub fn ref_time_source(&self) -> &ReferenceTimeSource {
         &self.partition_state.ref_time
     }
+
+    /// Returns TSC frequency.
+    pub fn tsc_frequency(&self) -> u64 {
+        self.partition_state.tsc_frequency
+    }
 }
 
 /// A virtual processor's per-VTL hypervisor state.
