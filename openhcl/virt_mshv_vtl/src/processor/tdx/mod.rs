@@ -49,6 +49,7 @@ use hvdef::hypercall::HvGvaRange;
 use inspect::Inspect;
 use inspect::InspectMut;
 use inspect_counters::Counter;
+use safe_intrinsics;
 use std::sync::atomic::AtomicU8;
 use std::sync::atomic::Ordering;
 use thiserror::Error;
@@ -457,6 +458,7 @@ struct ExitStats {
     needs_interrupt_reinject: Counter,
     exception: Counter,
     descriptor_table: Counter,
+    preemption_timer: Counter,
 }
 
 enum UhDirectOverlay {
@@ -1558,6 +1560,34 @@ impl UhProcessor<'_, TdxBacked> {
 
         *self.runner.offload_flags_mut() = offload_flags;
 
+        if self.partition.hcl.supports_tdx_tsc_deadline() {
+            if let Some(deadline) = self.vmtime.get_timeout() {
+                let now = self.vmtime.now();
+                let tsc_now = safe_intrinsics::rdtsc();
+
+                let tsc_deadline = if let Some(diff) = deadline.checked_sub(now) {
+                    let tsc_frequency = self.partition.hv().unwrap().tsc_frequency();
+
+                    let tsc_sec_added =
+                        tsc_now.saturating_add(diff.as_secs().saturating_mul(tsc_frequency));
+
+                    let tsc_subsec_nsec = tsc_frequency.saturating_mul(diff.subsec_nanos().into());
+                    tsc_sec_added.saturating_add(tsc_subsec_nsec / (1000 * 1000 * 1000))
+                } else {
+                    tsc_now
+                };
+
+                *self.runner.tdx_vp_state_tsc_deadline_mut() = tsc_deadline;
+
+                // VTL driver will exit on timeout. Avoid duplicated timeout source.
+                // This is hacky. TODO: find out a good way to tell timer to not arm it.
+                self.vmtime.cancel_timeout();
+            } else {
+                // 0 means disarmed.
+                *self.runner.tdx_vp_state_tsc_deadline_mut() = 0;
+            }
+        }
+
         self.runner
             .write_private_regs(&self.backing.vtls[next_vtl].private_regs);
 
@@ -2178,6 +2208,14 @@ impl UhProcessor<'_, TdxBacked> {
                 &mut self.backing.vtls[intercepted_vtl]
                     .exit_stats
                     .descriptor_table
+            }
+            VmxExitBasic::PREEMPTION_TIMER => {
+                self.runner
+                    .tdx_vp_state_tsc_deadline_state_mut()
+                    .with_expired(false);
+                &mut self.backing.vtls[intercepted_vtl]
+                    .exit_stats
+                    .preemption_timer
             }
             _ => {
                 return Err(VpHaltReason::InvalidVmState(
