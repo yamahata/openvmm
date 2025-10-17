@@ -15,6 +15,7 @@ use crate::protocol::tdx_tdg_vp_enter_exit_info;
 use crate::protocol::tdx_vp_context;
 use crate::protocol::tdx_vp_state;
 use crate::protocol::tdx_vp_state_flags;
+use crate::protocol::tdx_vp_tsc_deadline_state;
 use hv1_structs::VtlArray;
 use hvdef::HvRegisterName;
 use hvdef::HvRegisterValue;
@@ -169,6 +170,26 @@ impl<'a> ProcessorRunner<'a, Tdx<'a>> {
     /// Gets a mutable reference to the TDX VP entry flags.
     fn tdx_vp_entry_flags_mut(&mut self) -> &mut TdxVmFlags {
         &mut self.tdx_vp_context_mut().entry_rcx
+    }
+
+    /// Gets a reference to the TDX VP tsc deadline.
+    pub fn tdx_vp_state_tsc_deadline(&self) -> u64 {
+        self.tdx_vp_context().tsc_deadline
+    }
+
+    /// Gets a mutable reference to the TDX VP tsc deadline.
+    pub fn tdx_vp_state_tsc_deadline_mut(&mut self) -> &mut u64 {
+        &mut self.tdx_vp_context_mut().tsc_deadline
+    }
+
+    /// Gets a reference to the TDX VP tsc deadline state.
+    pub fn tdx_vp_state_tsc_deadline_state(self) -> tdx_vp_tsc_deadline_state {
+        self.tdx_vp_context().tsc_deadline_state
+    }
+
+    /// Gets a mutable reference to the TDX VP tsc deadline state.
+    pub fn tdx_vp_state_tsc_deadline_state_mut(&mut self) -> &mut tdx_vp_tsc_deadline_state {
+        &mut self.tdx_vp_context_mut().tsc_deadline_state
     }
 
     /// Reads the private registers from the kernel's shared run page into
