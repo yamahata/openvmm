@@ -259,6 +259,18 @@ pub struct tdx_vp_state {
     pub flags: tdx_vp_state_flags,
 }
 
+pub const MSHV_VTL_TDX_NUM_L2_VMS: usize = 3;
+
+pub const MSHV_TDX_VP_TSC_DEADLINE_DISARMED: u64 = 0;
+
+#[bitfield(u32)]
+#[derive(IntoBytes, Immutable, KnownLayout, FromBytes)]
+pub struct tdx_vp_tsc_deadline_state {
+    pub expired: bool,
+    #[bits(31)]
+    reserved: u32,
+}
+
 #[repr(C)]
 #[derive(Debug, IntoBytes, Immutable, KnownLayout, FromBytes)]
 pub struct tdx_vp_context {
@@ -268,7 +280,10 @@ pub struct tdx_vp_context {
     pub pad2: [u8; 32],
     pub entry_rcx: x86defs::tdx::TdxVmFlags,
     pub gpr_list: x86defs::tdx::TdxL2EnterGuestState,
-    pub pad3: [u8; 96],
+    pub tsc_deadline: u64,
+    pub tsc_deadline_state: tdx_vp_tsc_deadline_state,
+    pub tsc_deadline_flags: u32,
+    pub pad3: [u8; 80],
     pub fx_state: x86defs::xsave::Fxsave,
     pub pad4: [u8; 16],
 }
